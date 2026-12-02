@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MongoDB Big Data Studio — Atlas Cloud</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">M</div>
+      <div>
+        <h1>MongoDB Big Data Studio</h1>
+        <p class="subtitle">Atlas Cloud · GridFS Raw Storage · Streaming Processing · Aggregation Analytics</p>
+      </div>
+    </div>
+    <div class="atlas-status-bar">
+      <span id="atlasBadge" class="status-pill disconnected">Checking Atlas...</span>
+      <button id="openAtlasModalBtn" class="btn btn-secondary">Configure Atlas</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card upload-card">
+        <h2>Upload Any Data File</h2>
+        <p class="muted">CSV, TSV, JSON, NDJSON, Excel (.xlsx), Logs/Text, or any binary file (stored in GridFS).</p>
+        <div id="dropZone" class="drop-zone">
+          <input type="file" id="fileInput" multiple hidden />
+          <div class="drop-icon">⬆</div>
+          <p><strong>Drag &amp; drop files here</strong></p>
+          <p class="muted">or <button type="button" id="browseBtn" class="link-btn">browse from computer</button></p>
+        </div>
+        <div id="uploadStatus" class="upload-status hidden"></div>
+      </section>
+
+      <section class="card datasets-card">
+        <div class="card-header">
+          <h2>Stored Datasets</h2>
+          <button id="refreshDatasetsBtn" class="btn btn-sm btn-ghost" title="Refresh">↻</button>
+        </div>
+        <div id="datasetsList" class="datasets-list">
+          <p class="muted empty-state">No datasets uploaded yet.</p>
+        </div>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <div id="emptyWorkspace" class="card empty-workspace">
+        <h2>Welcome to MongoDB Big Data Studio</h2>
+        <p>Upload any file on the left to automatically:</p>
+        <ol>
+          <li><strong>Store</strong> the original file in <strong>MongoDB Atlas GridFS</strong> (supports large files &gt;16 MB).</li>
+          <li><strong>Process</strong> &amp; normalize records in streaming batches with type inference &amp; schema detection.</li>
+          <li><strong>Analyze</strong> using server-side <strong>MongoDB Aggregation Pipelines</strong> (stats, histograms, outliers, top values).</li>
+        </ol>
+      </div>
+
+      <div id="datasetWorkspace" class="hidden">
+        <div class="card dataset-header-card">
+          <div class="dataset-title-row">
+            <div>
+              <h2 id="dsTitle">Dataset</h2>
+              <p id="dsMeta" class="muted"></p>
+            </div>
+            <div class="dataset-actions">
+              <button id="reanalyzeBtn" class="btn btn-secondary">Re-run Analysis</button>
+              <a id="downloadRawBtn" class="btn btn-secondary" href="#" target="_blank">Download Raw</a>
+              <a id="exportJsonBtn" class="btn btn-primary" href="#" target="_blank">Export Report</a>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <span class="kpi-label">Records Processed</span>
+              <span id="kpiRows" class="kpi-value">—</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">Columns / Fields</span>
+              <span id="kpiCols" class="kpi-value">—</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">Avg Completeness</span>
+              <span id="kpiCompleteness" class="kpi-value">—</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">File Size</span>
+              <span id="kpiSize" class="kpi-value">—</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">Pipeline Time</span>
+              <span id="kpiDuration" class="kpi-value">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="analyticsTab">Analytics &amp; Charts</button>
+          <button class="tab-btn" data-tab="schemaTab">Schema &amp; Quality</button>
+          <button class="tab-btn" data-tab="explorerTab">Aggregation Explorer</button>
+          <button class="tab-btn" data-tab="recordsTab">Records Preview</button>
+        </div>
+
+        <div id="analyticsTab" class="tab-panel active">
+          <div id="analyticsContent" class="analytics-grid"></div>
+        </div>
+
+        <div id="schemaTab" class="tab-panel">
+          <div class="card">
+            <h3>Detected Schema &amp; Data Quality</h3>
+            <div class="table-wrap">
+              <table id="schemaTable">
+                <thead>
+                  <tr>
+                    <th>Column / Field</th>
+                    <th>Dominant Type</th>
+                    <th>Non-Null</th>
+                    <th>Missing / Null</th>
+                    <th>Completeness</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="explorerTab" class="tab-panel">
+          <div class="card">
+            <h3>Interactive MongoDB Aggregation Builder</h3>
+            <form id="aggForm" class="agg-form">
+              <label>
+                Group By Field
+                <select id="aggGroupBy"><option value="">(None - Entire Dataset)</option></select>
+              </label>
+              <label>
+                Operation
+                <select id="aggOp">
+                  <option value="count">Count Records</option>
+                  <option value="sum">Sum</option>
+                  <option value="avg">Average</option>
+                  <option value="min">Minimum</option>
+                  <option value="max">Maximum</option>
+                </select>
+              </label>
+              <label>
+                Metric Field
+                <select id="aggMetricField"><option value="">(N/A for Count)</option></select>
+              </label>
+              <label>
+                Filter Field (Optional)
+                <select id="aggFilterField"><option value="">(No Filter)</option></select>
+              </label>
+              <label>
+                Filter Value
+                <input type="text" id="aggFilterValue" placeholder="Exact value..." />
+              </label>
+              <div class="agg-submit-wrap">
+                <button type="submit" class="btn btn-primary">Run Pipeline</button>
+              </div>
+            </form>
+
+            <div id="aggResultsArea" class="agg-results hidden">
+              <div class="agg-split">
+                <div>
+                  <h4>Aggregation Output</h4>
+                  <div class="table-wrap">
+                    <table id="aggResultsTable">
+                      <thead>
+                        <tr><th>Group</th><th>Metric Value</th><th>Record Count</th></tr>
+                      </thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <h4>Executed MongoDB Pipeline</h4>
+                  <pre id="aggPipelineJson" class="code-box"></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="recordsTab" class="tab-panel">
+          <div class="card">
+            <div class="card-header">
+              <h3>Normalized Records in MongoDB</h3>
+              <div class="pagination">
+                <button id="prevPageBtn" class="btn btn-sm btn-secondary">Prev</button>
+                <span id="pageInfo" class="muted">Page 1</span>
+                <button id="nextPageBtn" class="btn btn-sm btn-secondary">Next</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="recordsTable">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MongoDB Atlas Configuration Modal -->
+  <div id="atlasModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <h3>Connect to MongoDB Atlas (Cloud)</h3>
+      <p class="muted">Paste your MongoDB Atlas SRV connection string or configure <code>MONGODB_URI</code> in your <code>.env</code> file.</p>
+      <form id="atlasForm">
+        <label>
+          MongoDB Atlas Connection URI
+          <input type="password" id="atlasUriInput" placeholder="mongodb+srv://user:pass@cluster.mongodb.net/?retryWrites=true&w=majority" required />
+        </label>
+        <label>
+          Database Name
+          <input type="text" id="atlasDbInput" value="bigdata_studio" required />
+        </label>
+        <div id="atlasFormMsg" class="form-msg"></div>
+        <div class="modal-actions">
+          <button type="button" id="closeAtlasModalBtn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-primary">Test &amp; Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+!.env.example
+uploads/
+*.log
+*.pem
+*.key
+*.pfx
+~$*
+.DS_Store
